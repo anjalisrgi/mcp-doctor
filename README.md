@@ -41,11 +41,23 @@ Teams commit `.mcp.json`, `.cursor/mcp.json`, `.vscode/mcp.json`, `.roo/mcp.json
 
 ## Installation
 
+Install directly from the `v0.1.0` GitHub Release:
+
+```bash
+pip install git+https://github.com/anjalisrgi/mcp-doctor.git@v0.1.0
+```
+
+Or run without installing globally via `uvx`:
+
+```bash
+uvx --from git+https://github.com/anjalisrgi/mcp-doctor.git@v0.1.0 mcp-doctor --help
+```
+
+From a local checkout:
+
 ```bash
 pip install -e .
 ```
-
-*(PyPI release `pip install mcp-doctor` coming via Trusted Publishing.)*
 
 ## Usage
 
