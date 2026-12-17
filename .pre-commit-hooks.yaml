@@ -1,0 +1,7 @@
+- id: mcp-doctor
+  name: mcp-doctor
+  description: Audit MCP client configs for leaked secrets, unpinned packages, schema bugs, and non-portable paths.
+  entry: mcp-doctor scan --no-binary-check
+  language: python
+  files: (^|/)(?:\.mcp\.json|opencode\.json|\.cursor/mcp\.json|\.vscode/mcp\.json|\.kiro/settings/mcp\.json|\.roo/mcp\.json|\.agents/mcp_config\.json|\.codex/config\.toml)$
+  require_serial: true
