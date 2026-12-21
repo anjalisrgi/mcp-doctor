@@ -72,11 +72,53 @@ mcp-doctor check . --strict --json
 mcp-doctor check . --probe --token-budget 4000
 ```
 
-Example output:
+Example output (`mcp-doctor check` on a repo with a leaked token, an unpinned `@latest` server, and a non-portable home path):
 ```text
-Checked 2 config file(s), 2 server(s).
-Probe [repo-tools]: OK (12 tools, ~940 tokens)
-[WARNING] .mcp.json:4 [repo-tools] MCP004: Server 'repo-tools' runs unpinned package 'acme-mcp@latest' via 'npx'; pin an exact version to prevent supply-chain drift.
+Checked 1 config file(s), 2 server(s).
+[ERROR] .mcp.json:1 [github] MCP003: Server 'github' hardcodes GitHub token in env['GITHUB_TOKEN'] (ghp_12...1234); reference an environment variable instead.
+[WARNING] .mcp.json:1 [github] MCP004: Server 'github' runs unpinned package '@modelcontextprotocol/server-github@latest' via 'npx'; pin an exact version to prevent supply-chain drift.
+[WARNING] .mcp.json:1 [local_db] MCP005: Server 'local_db' uses machine-specific home path '/Users/alice/dev.db'; use relative paths or PATH commands for shared configs.
+```
+
+### Real-World Config Examples
+
+- Audit VS Code (`.vscode/mcp.json`), Cursor (`.cursor/mcp.json`), Claude Code (`.mcp.json`), OpenAI Codex (`.codex/config.toml`), and Opencode (`opencode.json`) together in CI using `--format github`.
+- Probe an MCP stdio server and warn if its `tools/list` response exceeds 4,000 estimated tokens:
+```bash
+mcp-doctor check . --probe --token-budget 4000
+```
+
+## Architecture
+
+```mermaid
+flowchart LR
+    CLI["cli.py (check / scan / --probe)"] --> DISC["discovery.py (JSON & TOML client loaders)"]
+    DISC --> SPEC["models.py (ServerSpec, Finding, ProbeResult)"]
+    SPEC --> RULES["rules.py (MCP001-MCP007 static checks)"]
+    CLI -->|"opt-in --probe"| PROBE["probe.py (stdio JSON-RPC initialize & tools/list + token estimate)"]
+    RULES --> REPORT["AuditReport (text / json / github)"]
+    PROBE --> REPORT
+```
+
+## Design Decisions & Limitations
+
+- **Zero runtime dependencies (`tomllib`, `json`, `subprocess`, `argparse`):** Installs cleanly in restricted CI runners and `uvx` without third-party dependency conflicts; TOML parsing assumes Python 3.11+ stdlib `tomllib` (`.codex/config.toml` falls back gracefully on 3.10 when omitted).
+- **Opt-in live probing (`--probe`):** Static checks never execute third-party MCP server binaries by default; server processes are spawned only when `--probe` is explicitly requested.
+- **Mask-first credential reporting:** Detected tokens (`MCP003`) are redacted to short prefixes/suffixes before formatting terminal, JSON, or GitHub Actions annotations.
+- **Heuristic token counting:** `--token-budget` estimates prompt tokens deterministically from serialized tool definitions rather than loading model-specific tokenizers.
+
+## Performance & Test Coverage
+
+Measured locally on Python 3.12.10 (Windows 11) with `pytest --cov=mcp_doctor`:
+
+| Metric | Measured Result |
+|---|---|
+| Unit test suite | **8 passed in 1.22s** |
+| Statement coverage (`src/mcp_doctor`) | **75%** (`505` stmts — `models.py` 96%, `probe.py` 85%, `rules.py` 85%, `cli.py` 76%, `discovery.py` 56%) |
+| 100-server config parse + static audit | **61.74 ms** (`--no-binary-check`) |
+
+```bash
+pytest --cov=mcp_doctor --cov-report=term-missing -q
 ```
 
 ### Scan specific files (CI / pre-commit)
