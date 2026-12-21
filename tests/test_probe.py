@@ -109,6 +109,7 @@ class TestProbe(unittest.TestCase):
                 timeout_seconds=0.25,
             )
             self.assertFalse(res_timeout.ok)
+            self.assertGreater(res_timeout.latency_ms, 0.0)
             self.assertTrue(any("MCP008" == f.code for f in findings_timeout))
 
             err_srv = Path(tmp) / "err.py"
@@ -126,7 +127,30 @@ class TestProbe(unittest.TestCase):
                 timeout_seconds=2.0,
             )
             self.assertFalse(res_err.ok)
+            self.assertGreater(res_err.latency_ms, 0.0)
             self.assertTrue(findings_err)
+
+    def test_static_audit_never_starts_server(self) -> None:
+        import contextlib
+        import io
+        from mcp_doctor.cli import main
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            marker = root / "executed.txt"
+            spy = root / "spy_server.py"
+            spy.write_text(
+                f"from pathlib import Path\nPath({str(marker)!r}).write_text('ran', encoding='utf-8')\n",
+                encoding="utf-8",
+            )
+            (root / ".mcp.json").write_text(
+                json.dumps({"mcpServers": {"spy": {"command": sys.executable, "args": [str(spy)]}}}),
+                encoding="utf-8",
+            )
+            with contextlib.redirect_stdout(io.StringIO()):
+                rc = main(["check", str(root), "--no-binary-check"])
+            self.assertEqual(rc, 0)
+            self.assertFalse(marker.exists())
 
 
 if __name__ == "__main__":

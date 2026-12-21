@@ -3,7 +3,7 @@
 [![CI](https://github.com/anjalisrgi/mcp-doctor/actions/workflows/ci.yml/badge.svg)](https://github.com/anjalisrgi/mcp-doctor/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-A **zero-dependency** Python auditor, security linter, and live handshake/token-budget probe for **Model Context Protocol (MCP)** configurations across AI coding tools.
+Audit MCP client configurations for exposed credentials, portability issues, and server failures before deployment, with optional live stdio probes (`mcp-doctor`).
 
 ## Why `mcp-doctor`?
 
@@ -16,7 +16,7 @@ Teams commit `.mcp.json`, `.cursor/mcp.json`, `.vscode/mcp.json`, `.roo/mcp.json
 
 ## Why `mcp-doctor` vs Existing Tools?
 
-- **Why not `mcp-inspector` alone?** `mcp-inspector` is built for interactive single-server debugging in a browser UI — `mcp-doctor` audits **8 AI client config formats in one CI pass** before any server runs, catches secret leaks/unpinned packages/path portability issues across PR diffs, and supports `--probe` with stdout framing checks, **handshake latency (`latency_ms`)**, and token-budget guardrails.
+- **Why not `MCP Inspector` alone?** `MCP Inspector` supports both interactive and automated MCP server testing. `mcp-doctor` focuses specifically on auditing configurations across **8 AI client formats** in one pass before servers execute, with optional runtime probes for stdout framing, handshake latency (`latency_ms`), and token-budget guardrails.
 - **Why not generic JSON/secret scanners?** Standard JSON linters don't validate client-specific top-level keys (`.vscode/mcp.json` expects `servers`, `opencode.json` expects `mcp`, `.mcp.json` expects `mcpServers`, Codex expects TOML `[mcp_servers.*]`).
 - **Who should use it:** Platform engineering, DevSecOps, and QA teams managing shared MCP configs across developer IDEs and CI.
 
@@ -160,12 +160,12 @@ flowchart LR
 
 ## Performance & Test Coverage
 
-Measured locally on Python 3.12.10 (Windows 11) with `pytest --cov=mcp_doctor`:
+Measured locally on Python 3.12.10 (Windows 11):
 
 | Metric | Measured Result |
 |---|---|
-| Unit test suite | **9 passed in 1.34s** |
-| Statement coverage (`src/mcp_doctor`) | **77%** (`510` stmts — `models.py` 98%, `probe.py` 92%, `rules.py` 85%, `cli.py` 76%, `discovery.py` 56%) |
+| Unit test suite (`unittest discover -s tests -v`) | **10 passed in 0.87s** |
+| Baseline statement coverage (`src/mcp_doctor`, 9-test build) | **77%** (`510` stmts — `models.py` 98%, `probe.py` 92%, `rules.py` 85%, `cli.py` 76%, `discovery.py` 56%) |
 | 100-server config parse + static audit | **61.74 ms** (`--no-binary-check`) |
 
 ```bash
