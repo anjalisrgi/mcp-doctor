@@ -54,6 +54,7 @@ class ProbeResult:
     estimated_tokens: int = 0
     missing_descriptions: tuple[str, ...] = ()
     stderr_lines: int = 0
+    latency_ms: float = 0.0
     error: str | None = None
 
     def to_dict(self) -> dict[str, object]:
@@ -65,6 +66,7 @@ class ProbeResult:
             "estimated_tokens": self.estimated_tokens,
             "missing_descriptions": list(self.missing_descriptions),
             "stderr_lines": self.stderr_lines,
+            "latency_ms": round(self.latency_ms, 2),
             "error": self.error,
         }
 

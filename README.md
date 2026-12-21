@@ -14,6 +14,12 @@ Teams commit `.mcp.json`, `.cursor/mcp.json`, `.vscode/mcp.json`, `.roo/mcp.json
 4. **Client schema mismatches** (for example using `"mcpServers"` inside `.vscode/mcp.json`, which expects `"servers"`, or inside `opencode.json`, which expects `"mcp"`).
 5. **Silent handshake failures & tool token bloat** — stdio servers printing logs to `stdout` (corrupting JSON-RPC) or exposing 60+ huge tool definitions that consume thousands of context tokens before the first prompt.
 
+## Why `mcp-doctor` vs Existing Tools?
+
+- **Why not `mcp-inspector` alone?** `mcp-inspector` is built for interactive single-server debugging in a browser UI — `mcp-doctor` audits **8 AI client config formats in one CI pass** before any server runs, catches secret leaks/unpinned packages/path portability issues across PR diffs, and supports `--probe` with stdout framing checks, **handshake latency (`latency_ms`)**, and token-budget guardrails.
+- **Why not generic JSON/secret scanners?** Standard JSON linters don't validate client-specific top-level keys (`.vscode/mcp.json` expects `servers`, `opencode.json` expects `mcp`, `.mcp.json` expects `mcpServers`, Codex expects TOML `[mcp_servers.*]`).
+- **Who should use it:** Platform engineering, DevSecOps, and QA teams managing shared MCP configs across developer IDEs and CI.
+
 ## Supported MCP Clients
 
 `mcp-doctor check` automatically discovers and audits:
@@ -150,7 +156,7 @@ flowchart LR
 - **Zero runtime dependencies (`tomllib`, `json`, `subprocess`, `argparse`):** Installs cleanly in restricted CI runners and `uvx` without third-party dependency conflicts; TOML parsing assumes Python 3.11+ stdlib `tomllib` (`.codex/config.toml` falls back gracefully on 3.10 when omitted).
 - **Opt-in live probing (`--probe`):** Static checks never execute third-party MCP server binaries by default; server processes are spawned only when `--probe` is explicitly requested.
 - **Mask-first credential reporting:** Detected tokens (`MCP003`) are redacted to short prefixes/suffixes before formatting terminal, JSON, or GitHub Actions annotations.
-- **Heuristic token counting:** `--token-budget` estimates prompt tokens deterministically from serialized tool definitions rather than loading model-specific tokenizers.
+- **Latency & token measurements:** Live `--probe` records end-to-end stdio `initialize` + `tools/list` round-trip duration (`latency_ms`) and deterministic token estimates (`~4` chars/token) without downloading external tokenizers.
 
 ## Performance & Test Coverage
 
@@ -158,8 +164,8 @@ Measured locally on Python 3.12.10 (Windows 11) with `pytest --cov=mcp_doctor`:
 
 | Metric | Measured Result |
 |---|---|
-| Unit test suite | **9 passed in 2.91s** |
-| Statement coverage (`src/mcp_doctor`) | **76%** (`505` stmts — `models.py` 96%, `probe.py` 93%, `rules.py` 85%, `cli.py` 76%, `discovery.py` 56%) |
+| Unit test suite | **9 passed in 1.34s** |
+| Statement coverage (`src/mcp_doctor`) | **77%** (`510` stmts — `models.py` 98%, `probe.py` 92%, `rules.py` 85%, `cli.py` 76%, `discovery.py` 56%) |
 | 100-server config parse + static audit | **61.74 ms** (`--no-binary-check`) |
 
 ```bash

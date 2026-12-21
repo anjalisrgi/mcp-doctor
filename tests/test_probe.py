@@ -68,6 +68,8 @@ class TestProbe(unittest.TestCase):
             self.assertTrue(result.ok)
             self.assertEqual(result.tool_count, 1)
             self.assertGreater(result.estimated_tokens, 0)
+            self.assertGreater(result.latency_ms, 0.0)
+            self.assertEqual(result.to_dict()["latency_ms"], round(result.latency_ms, 2))
             self.assertEqual(result.missing_descriptions, ())
             self.assertEqual(findings, [])
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import time
 from typing import Any
 
 from mcp_doctor.models import Finding, ProbeResult, ServerSpec
@@ -57,6 +58,7 @@ def probe_stdio_server(
         + "\n"
     )
 
+    t0 = time.perf_counter()
     try:
         proc = subprocess.run(
             cmd,
@@ -69,10 +71,12 @@ def probe_stdio_server(
             timeout=timeout_seconds,
         )
     except subprocess.TimeoutExpired as exc:
+        elapsed_ms = (time.perf_counter() - t0) * 1000
         return (
             ProbeResult(
                 server=server.name,
                 ok=False,
+                latency_ms=elapsed_ms,
                 error=f"Timed out after {timeout_seconds:.1f}s waiting for MCP JSON-RPC responses.",
             ),
             [
@@ -87,8 +91,14 @@ def probe_stdio_server(
             ],
         )
     except OSError as exc:
+        elapsed_ms = (time.perf_counter() - t0) * 1000
         return (
-            ProbeResult(server=server.name, ok=False, error=f"Failed to launch server: {exc}"),
+            ProbeResult(
+                server=server.name,
+                ok=False,
+                latency_ms=elapsed_ms,
+                error=f"Failed to launch server: {exc}",
+            ),
             [
                 Finding(
                     code="MCP008",
@@ -155,6 +165,7 @@ def probe_stdio_server(
                 server=server.name,
                 ok=False,
                 stderr_lines=stderr_lines,
+                latency_ms=(time.perf_counter() - t0) * 1000,
                 error=f"Initialize failed: {err_detail}",
             ),
             findings,
@@ -212,6 +223,7 @@ def probe_stdio_server(
             estimated_tokens=est_tokens,
             missing_descriptions=missing_desc,
             stderr_lines=stderr_lines,
+            latency_ms=(time.perf_counter() - t0) * 1000,
         ),
         findings,
     )
