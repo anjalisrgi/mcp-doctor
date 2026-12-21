@@ -88,6 +88,51 @@ Checked 1 config file(s), 2 server(s).
 mcp-doctor check . --probe --token-budget 4000
 ```
 
+### Sample `--json` Audit Report
+
+```json
+{
+  "configs_checked": [".mcp.json"],
+  "servers_count": 1,
+  "findings": [
+    {
+      "code": "MCP004",
+      "severity": "warning",
+      "message": "Server 'docs' runs unpinned package 'docs-mcp@latest' via 'npx'; pin an exact version to prevent supply-chain drift.",
+      "file": ".mcp.json",
+      "line": 1,
+      "server": "docs"
+    }
+  ],
+  "probes": [],
+  "summary": {
+    "errors": 0,
+    "warnings": 1,
+    "info": 0,
+    "probes_failed": 0,
+    "total_estimated_tokens": 0
+  }
+}
+```
+
+## Client Compatibility Matrix
+
+| AI Tool | Config Path | Expected Top-Level Key | Syntax |
+|---|---|---|---|
+| Claude Code | `.mcp.json` | `mcpServers` | JSON |
+| Cursor | `.cursor/mcp.json` | `mcpServers` | JSON |
+| VS Code | `.vscode/mcp.json` | `servers` | JSON |
+| Kiro | `.kiro/settings/mcp.json` | `mcpServers` | JSON |
+| Roo Code | `.roo/mcp.json` | `mcpServers` | JSON |
+| Antigravity | `.agents/mcp_config.json` | `mcpServers` | JSON |
+| Opencode | `opencode.json` | `mcp` | JSON |
+| OpenAI Codex CLI | `.codex/config.toml` | `[mcp_servers.*]` | TOML |
+
+## Safe Execution Guidance for Untrusted Configs
+
+- **Default (`mcp-doctor check` without `--probe`) is read-only:** It parses config JSON/TOML without spawning child processes or executing configured binaries. Use `--no-binary-check` in untrusted PR CI jobs when inspecting external contributions.
+- **Only enable `--probe` in trusted environments:** `--probe` launches the configured stdio subprocess to perform `initialize` and `tools/list`. Do not run `--probe` on unreviewed third-party PR configs outside an isolated sandbox.
+
 ## Architecture
 
 ```mermaid
@@ -113,8 +158,8 @@ Measured locally on Python 3.12.10 (Windows 11) with `pytest --cov=mcp_doctor`:
 
 | Metric | Measured Result |
 |---|---|
-| Unit test suite | **8 passed in 1.22s** |
-| Statement coverage (`src/mcp_doctor`) | **75%** (`505` stmts — `models.py` 96%, `probe.py` 85%, `rules.py` 85%, `cli.py` 76%, `discovery.py` 56%) |
+| Unit test suite | **9 passed in 2.91s** |
+| Statement coverage (`src/mcp_doctor`) | **76%** (`505` stmts — `models.py` 96%, `probe.py` 93%, `rules.py` 85%, `cli.py` 76%, `discovery.py` 56%) |
 | 100-server config parse + static audit | **61.74 ms** (`--no-binary-check`) |
 
 ```bash

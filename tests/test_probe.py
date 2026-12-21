@@ -92,6 +92,40 @@ class TestProbe(unittest.TestCase):
             self.assertIn("without descriptions", messages)
             self.assertIn("exceeding budget", messages)
 
+    def test_timeout_and_malformed_jsonrpc_diagnostics(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            sleep_srv = Path(tmp) / "hang.py"
+            sleep_srv.write_text("import time\ntime.sleep(5)\n", encoding="utf-8")
+            res_timeout, findings_timeout = probe_stdio_server(
+                ServerSpec(
+                    name="hanging",
+                    client="claude-code",
+                    config_path=".mcp.json",
+                    command=sys.executable,
+                    args=(str(sleep_srv),),
+                ),
+                timeout_seconds=0.25,
+            )
+            self.assertFalse(res_timeout.ok)
+            self.assertTrue(any("MCP008" == f.code for f in findings_timeout))
+
+            err_srv = Path(tmp) / "err.py"
+            err_srv.write_text(
+                'import sys\nprint("{not-valid-json", flush=True)\n', encoding="utf-8"
+            )
+            res_err, findings_err = probe_stdio_server(
+                ServerSpec(
+                    name="bad-json",
+                    client="claude-code",
+                    config_path=".mcp.json",
+                    command=sys.executable,
+                    args=(str(err_srv),),
+                ),
+                timeout_seconds=2.0,
+            )
+            self.assertFalse(res_err.ok)
+            self.assertTrue(findings_err)
+
 
 if __name__ == "__main__":
     unittest.main()
