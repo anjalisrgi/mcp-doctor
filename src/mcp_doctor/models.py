@@ -56,6 +56,7 @@ class ProbeResult:
     stderr_lines: int = 0
     latency_ms: float = 0.0
     error: str | None = None
+    protocol_version: str | None = None
 
     def to_dict(self) -> dict[str, object]:
         """Serialize probe outcome into a JSON-compatible dictionary."""
@@ -68,6 +69,7 @@ class ProbeResult:
             "stderr_lines": self.stderr_lines,
             "latency_ms": round(self.latency_ms, 2),
             "error": self.error,
+            "protocol_version": self.protocol_version,
         }
 
 

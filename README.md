@@ -3,7 +3,7 @@
 [![CI](https://github.com/anjalisrgi/mcp-doctor/actions/workflows/ci.yml/badge.svg)](https://github.com/anjalisrgi/mcp-doctor/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-Audit MCP client configurations for exposed credentials, portability issues, and server failures before deployment, with optional live stdio probes (`mcp-doctor`).
+Audit MCP client configurations for credential exposure, dependency risks, and portability issues before starting servers, with optional live stdio probes (`mcp-doctor`).
 
 ## Why `mcp-doctor`?
 
@@ -16,7 +16,7 @@ Teams commit `.mcp.json`, `.cursor/mcp.json`, `.vscode/mcp.json`, `.roo/mcp.json
 
 ## Why `mcp-doctor` vs Existing Tools?
 
-- **Why not `MCP Inspector` alone?** `MCP Inspector` supports both interactive and automated MCP server testing. `mcp-doctor` focuses specifically on auditing configurations across **8 AI client formats** in one pass before servers execute, with optional runtime probes for stdout framing, handshake latency (`latency_ms`), and token-budget guardrails.
+- **Why not `MCP Inspector` alone?** `MCP Inspector` is designed for interactive and automated MCP server debugging. `mcp-doctor` is a pre-flight **configuration quality gate** that audits configs across **8 AI client formats** before starting servers — catching hardcoded secrets, unpinned packages, portability bugs, and schema mismatches in pull requests, with optional staged stdio probes for stdout framing, `tools/list` validation, handshake latency (`latency_ms`), and token-budget guardrails.
 - **Why not generic JSON/secret scanners?** Standard JSON linters don't validate client-specific top-level keys (`.vscode/mcp.json` expects `servers`, `opencode.json` expects `mcp`, `.mcp.json` expects `mcpServers`, Codex expects TOML `[mcp_servers.*]`).
 - **Who should use it:** Platform engineering, DevSecOps, and QA teams managing shared MCP configs across developer IDEs and CI.
 
@@ -43,20 +43,20 @@ Teams commit `.mcp.json`, `.cursor/mcp.json`, `.vscode/mcp.json`, `.roo/mcp.json
 | `MCP005` | warning | Machine-specific `/Users/...`, `/home/...`, or `C:\Users\...` paths in shared configs |
 | `MCP006` | error | Plaintext `http://` URL on a non-localhost remote MCP server |
 | `MCP007` | warning | Missing local command executable or binary not found on `PATH` |
-| `MCP008` | error/warning | Opt-in `--probe`: stdout JSON-RPC framing noise, failed `initialize`, missing tool descriptions, or token budget overrun |
+| `MCP008` | error/warning | Opt-in `--probe`: stdout JSON-RPC framing noise, failed/unsupported `initialize`, missing or errored `tools/list`, missing tool descriptions, or token budget overrun |
 
 ## Installation
 
-Install directly from the `v0.1.0` GitHub Release:
+Install directly from the `v0.2.0` GitHub Release:
 
 ```bash
-pip install git+https://github.com/anjalisrgi/mcp-doctor.git@v0.1.0
+pip install git+https://github.com/anjalisrgi/mcp-doctor.git@v0.2.0
 ```
 
 Or run without installing globally via `uvx`:
 
 ```bash
-uvx --from git+https://github.com/anjalisrgi/mcp-doctor.git@v0.1.0 mcp-doctor --help
+uvx --from git+https://github.com/anjalisrgi/mcp-doctor.git@v0.2.0 mcp-doctor --help
 ```
 
 From a local checkout:
@@ -154,23 +154,18 @@ flowchart LR
 ## Design Decisions & Limitations
 
 - **Zero runtime dependencies (`tomllib`, `json`, `subprocess`, `argparse`):** Installs cleanly in restricted CI runners and `uvx` without third-party dependency conflicts; TOML parsing assumes Python 3.11+ stdlib `tomllib` (`.codex/config.toml` falls back gracefully on 3.10 when omitted).
-- **Opt-in live probing (`--probe`):** Static checks never execute third-party MCP server binaries by default; server processes are spawned only when `--probe` is explicitly requested.
+- **Opt-in live probing (`--probe`):** Static checks never execute configured MCP server binaries by default; server processes are spawned only when `--probe` is explicitly requested, using a staged `initialize` → `notifications/initialized` → paginated `tools/list` handshake with bounded timeouts and child-process cleanup.
 - **Mask-first credential reporting:** Detected tokens (`MCP003`) are redacted to short prefixes/suffixes before formatting terminal, JSON, or GitHub Actions annotations.
-- **Latency & token measurements:** Live `--probe` records end-to-end stdio `initialize` + `tools/list` round-trip duration (`latency_ms`) and deterministic token estimates (`~4` chars/token) without downloading external tokenizers.
+- **Latency & token measurements:** Live `--probe` validates `protocolVersion`, requires valid `tools/list` responses for tool-advertising servers, records round-trip duration (`latency_ms`), and computes deterministic token estimates (`~4` chars/token) without downloading external tokenizers.
 
 ## Performance & Test Coverage
 
-Measured locally on Python 3.12.10 (Windows 11):
+Measured locally on Python 3.12.10 (Windows 11, 3 warmup + 20 timed trials):
 
 | Metric | Measured Result |
 |---|---|
-| Unit test suite (`unittest discover -s tests -v`) | **10 passed in 0.87s** |
-| Baseline statement coverage (`src/mcp_doctor`, 9-test build) | **77%** (`510` stmts — `models.py` 98%, `probe.py` 92%, `rules.py` 85%, `cli.py` 76%, `discovery.py` 56%) |
-| 100-server config parse + static audit | **61.74 ms** (`--no-binary-check`) |
-
-```bash
-pytest --cov=mcp_doctor --cov-report=term-missing -q
-```
+| Unit test suite (`python -X warn_default_encoding -W error::EncodingWarning -W error::ResourceWarning -m unittest discover -s tests -v`) | **19 passed in 3.92s** |
+| 100-server config parse + static audit (`--no-binary-check`) | **median 36.95 ms** (`p95 38.72 ms`) |
 
 ### Scan specific files (CI / pre-commit)
 ```bash
@@ -182,7 +177,7 @@ mcp-doctor scan .mcp.json .cursor/mcp.json --no-binary-check --format github
 ```yaml
 repos:
   - repo: https://github.com/anjalisrgi/mcp-doctor
-    rev: v0.1.0
+    rev: v0.2.0
     hooks:
       - id: mcp-doctor
 ```
@@ -190,7 +185,7 @@ repos:
 ## GitHub Actions
 
 ```yaml
-- uses: anjalisrgi/mcp-doctor@v0.1.0
+- uses: anjalisrgi/mcp-doctor@v0.2.0
   with:
     path: .
     strict: "true"

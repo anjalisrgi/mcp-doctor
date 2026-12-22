@@ -73,6 +73,43 @@ class TestCLI(unittest.TestCase):
             self.assertIn("::warning file=.cursor/mcp.json", buf.getvalue())
             self.assertIn("[MCP004]", buf.getvalue())
 
+    def test_cli_probe_fails_when_tools_list_errors(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            srv = root / "srv.py"
+            srv.write_text(
+                """\
+import json, sys
+for line in sys.stdin:
+    line = line.strip()
+    if not line:
+        continue
+    msg = json.loads(line)
+    if msg.get("method") == "initialize":
+        print(json.dumps({
+            "jsonrpc": "2.0",
+            "id": msg["id"],
+            "result": {"protocolVersion": "2024-11-05", "capabilities": {"tools": {}}, "serverInfo": {"name": "s", "version": "1"}},
+        }), flush=True)
+    elif msg.get("method") == "tools/list":
+        print(json.dumps({"jsonrpc": "2.0", "id": msg["id"], "error": {"code": -32000, "message": "boom"}}), flush=True)
+""",
+                encoding="utf-8",
+            )
+            (root / ".mcp.json").write_text(
+                json.dumps({"mcpServers": {"bad": {"command": sys.executable, "args": [str(srv)]}}}),
+                encoding="utf-8",
+            )
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                rc = main(["check", str(root), "--no-binary-check", "--probe", "--json"])
+
+            self.assertEqual(rc, 1)
+            payload = json.loads(buf.getvalue())
+            self.assertEqual(payload["summary"]["probes_failed"], 1)
+            self.assertFalse(payload["probes"][0]["ok"])
+            self.assertEqual(payload["probes"][0]["protocol_version"], "2024-11-05")
+
 
 if __name__ == "__main__":
     unittest.main()
