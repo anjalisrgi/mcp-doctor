@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "local-python-demo": {
+      "command": "python",
+      "args": ["-m", "demo_mcp_server"],
+      "env": {
+        "API_KEY": "${API_KEY}"
+      }
+    }
+  }
+}

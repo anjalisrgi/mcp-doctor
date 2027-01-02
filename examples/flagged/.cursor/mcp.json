@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "flagged-github": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-github@latest"],
+      "env": {
+        "GITHUB_TOKEN": "ghp_DemoPlaceholderToken1234567890"
+      }
+    }
+  }
+}
