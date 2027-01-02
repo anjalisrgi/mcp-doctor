@@ -1,0 +1,21 @@
+{
+  "mcpServers": {
+    "github-local": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-github@latest",
+        "/Users/alice/project"
+      ],
+      "env": {
+        "GITHUB_TOKEN": "synthetic-token-value-123456"
+      }
+    },
+    "remote": {
+      "url": "http://mcp.example.com/mcp",
+      "headers": {
+        "Authorization": "Bearer synthetic-header-value-123456"
+      }
+    }
+  }
+}
