@@ -112,6 +112,58 @@ for line in sys.stdin:
             self.assertFalse(payload["probes"][0]["ok"])
             self.assertEqual(payload["probes"][0]["protocol_version"], "2024-11-05")
 
+    def test_check_and_scan_markdown_clean_and_failing(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            clean_cfg = root / ".mcp.json"
+            clean_cfg.write_text(
+                json.dumps(
+                    {
+                        "mcpServers": {
+                            "local": {
+                                "command": "python",
+                                "args": ["-m", "demo"],
+                                "env": {"API_KEY": "${API_KEY}"},
+                            }
+                        }
+                    }
+                ),
+                encoding="utf-8",
+            )
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                rc_clean = main(["check", str(root), "--no-binary-check", "--format", "markdown"])
+            self.assertEqual(rc_clean, 0)
+            self.assertIn("### mcp-doctor Audit", buf.getvalue())
+            self.assertIn("No issues found.", buf.getvalue())
+
+            bad_cfg = root / ".cursor" / "mcp.json"
+            bad_cfg.parent.mkdir()
+            secret = "".join(["gh", "p_", "DemoSecretTokenValue1234567890"])
+            bad_cfg.write_text(
+                json.dumps(
+                    {
+                        "mcpServers": {
+                            "bad|srv": {
+                                "command": "npx",
+                                "args": ["-y", "example-mcp@latest"],
+                                "env": {"GITHUB_TOKEN": secret},
+                            }
+                        }
+                    }
+                ),
+                encoding="utf-8",
+            )
+            buf_fail = io.StringIO()
+            with contextlib.redirect_stdout(buf_fail):
+                rc_fail = main(["scan", str(bad_cfg), "--path", str(root), "--no-binary-check", "--format", "markdown"])
+            out = buf_fail.getvalue()
+            self.assertEqual(rc_fail, 1)
+            self.assertIn("| Severity | Location | Server | Code | Message |", out)
+            self.assertIn(r"bad\|srv", out)
+            self.assertIn("MCP004", out)
+            self.assertNotIn(secret, out)
+
     def test_cli_probe_respects_env_allowlist_and_inherit_flag(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

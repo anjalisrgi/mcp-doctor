@@ -62,6 +62,45 @@ def _format_github_annotations(findings: list[Finding]) -> str:
     return "\n".join(lines)
 
 
+def _escape_markdown_cell(text: str) -> str:
+    """Escape pipes and newlines for Markdown table cells."""
+    return text.replace("|", r"\|").replace("\r\n", "<br>").replace("\r", "<br>").replace("\n", "<br>")
+
+
+def _format_markdown_report(report: AuditReport) -> str:
+    """Format an audit report as a GitHub-flavored Markdown report."""
+    lines = [
+        "### mcp-doctor Audit",
+        "",
+        f"Checked {len(report.configs_checked)} config file(s), {len(report.servers)} server(s).",
+    ]
+    if report.probes:
+        lines.append("")
+        lines.append("| Server | Status | Tools | Est. Tokens |")
+        lines.append("| --- | --- | ---: | ---: |")
+        for probe in report.probes:
+            status = "OK" if probe.ok else f"FAILED ({_escape_markdown_cell(str(probe.error))})"
+            lines.append(
+                f"| {_escape_markdown_cell(probe.server)} | {status} | {probe.tool_count} | ~{probe.estimated_tokens} |"
+            )
+    if not report.findings:
+        lines.append("")
+        lines.append("No issues found.")
+        return "\n".join(lines)
+
+    lines.append("")
+    lines.append("| Severity | Location | Server | Code | Message |")
+    lines.append("| --- | --- | --- | --- | --- |")
+    for item in report.findings:
+        srv = _escape_markdown_cell(item.server) if item.server else "-"
+        loc = _escape_markdown_cell(f"{item.file}:{item.line}")
+        msg = _escape_markdown_cell(item.message)
+        lines.append(
+            f"| {item.severity.upper()} | `{loc}` | {srv} | `{_escape_markdown_cell(item.code)}` | {msg} |"
+        )
+    return "\n".join(lines)
+
+
 def _resolve_format(args: argparse.Namespace) -> str:
     """Resolve output format honoring both --json and --format."""
     if getattr(args, "json", False):
@@ -126,6 +165,8 @@ def _cmd_check(args: argparse.Namespace) -> int:
         annotations = _format_github_annotations(report.findings)
         if annotations:
             print(annotations)
+    elif fmt == "markdown":
+        print(_format_markdown_report(report))
     else:
         print(_format_text_report(report))
 
@@ -207,7 +248,7 @@ def build_parser() -> argparse.ArgumentParser:
     check_p.add_argument("--json", action="store_true", help="Output JSON report")
     check_p.add_argument(
         "--format",
-        choices=("text", "json", "github"),
+        choices=("text", "json", "github", "markdown"),
         default="text",
         help="Output format (default: text)",
     )
@@ -227,7 +268,7 @@ def build_parser() -> argparse.ArgumentParser:
     scan_p.add_argument("--json", action="store_true", help="Output JSON report")
     scan_p.add_argument(
         "--format",
-        choices=("text", "json", "github"),
+        choices=("text", "json", "github", "markdown"),
         default="text",
         help="Output format (default: text)",
     )
