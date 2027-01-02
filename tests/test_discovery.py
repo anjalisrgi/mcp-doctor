@@ -75,6 +75,93 @@ class TestDiscovery(unittest.TestCase):
             self.assertEqual(err_findings[0].code, "MCP001")
             self.assertEqual(err_findings[0].severity, "error")
 
+    def test_discovers_windsurf_and_zed_with_placeholder_tokens(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            windsurf_dir = root / ".codeium" / "windsurf"
+            windsurf_dir.mkdir(parents=True)
+            (windsurf_dir / "mcp_config.json").write_text(
+                json.dumps(
+                    {
+                        "mcpServers": {
+                            "windsurf-srv": {
+                                "command": "npx",
+                                "args": ["-y", "example-mcp@1.0.0"],
+                                "env": {"API_TOKEN": "PLACEHOLDER_TOKEN_DO_NOT_USE"},
+                            }
+                        }
+                    }
+                ),
+                encoding="utf-8",
+            )
+            zed_dir = root / ".zed"
+            zed_dir.mkdir()
+            (zed_dir / "settings.json").write_text(
+                json.dumps(
+                    {
+                        "theme": "One Dark",
+                        "context_servers": {
+                            "zed-srv": {
+                                "command": "uvx",
+                                "args": ["zed-mcp==1.0.0"],
+                                "env": {"SERVICE_KEY": "SYNTHETIC_EXAMPLE_KEY"},
+                            }
+                        },
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            discovered = discover_config_files(root)
+            self.assertEqual(len(discovered), 2)
+
+            specs_by_client = {}
+            for path in discovered:
+                specs, findings = load_config_file(path, root=root)
+                self.assertEqual(findings, [], f"unexpected findings for {path}: {findings}")
+                self.assertEqual(len(specs), 1)
+                specs_by_client[specs[0].client] = specs[0]
+
+            self.assertEqual(specs_by_client["windsurf"].name, "windsurf-srv")
+            self.assertEqual(specs_by_client["windsurf"].command, "npx")
+            self.assertEqual(
+                specs_by_client["windsurf"].env,
+                {"API_TOKEN": "PLACEHOLDER_TOKEN_DO_NOT_USE"},
+            )
+            self.assertEqual(specs_by_client["zed"].name, "zed-srv")
+            self.assertEqual(specs_by_client["zed"].command, "uvx")
+            self.assertEqual(
+                specs_by_client["zed"].env,
+                {"SERVICE_KEY": "SYNTHETIC_EXAMPLE_KEY"},
+            )
+
+    def test_zed_unrelated_keys_negative_control_and_wrong_key(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            zed_dir = root / ".zed"
+            zed_dir.mkdir()
+            settings = zed_dir / "settings.json"
+
+            # Negative control: unrelated editor settings should not warn or produce specs.
+            settings.write_text(
+                json.dumps({"theme": "One Dark", "tab_size": 4}),
+                encoding="utf-8",
+            )
+            specs, findings = load_config_file(settings, root=root)
+            self.assertEqual(specs, [])
+            self.assertEqual(findings, [])
+
+            # Cross-client wrong top-level key warning.
+            settings.write_text(
+                json.dumps({"mcpServers": {"bad": {"command": "python"}}}),
+                encoding="utf-8",
+            )
+            specs, findings = load_config_file(settings, root=root)
+            self.assertEqual(len(specs), 1)
+            self.assertEqual(len(findings), 1)
+            self.assertEqual(findings[0].code, "MCP002")
+            self.assertIn("context_servers", findings[0].message)
+
 
 if __name__ == "__main__":
     unittest.main()

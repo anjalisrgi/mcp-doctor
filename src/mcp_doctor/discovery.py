@@ -19,6 +19,8 @@ KNOWN_CONFIG_LAYOUTS: tuple[tuple[str, str, str, str], ...] = (
     (".agents/mcp_config.json", "antigravity", "mcpServers", "json"),
     ("opencode.json", "opencode", "mcp", "json"),
     (".codex/config.toml", "codex-cli", "mcp_servers", "toml"),
+    (".codeium/windsurf/mcp_config.json", "windsurf", "mcpServers", "json"),
+    (".zed/settings.json", "zed", "context_servers", "json"),
 )
 
 
@@ -273,7 +275,7 @@ def load_config_file(
 
     # Detect common cross-client key mistakes (e.g. `mcpServers` in VS Code or Opencode).
     if servers_obj is None:
-        for alt_key in ("mcpServers", "servers", "mcp", "mcp_servers"):
+        for alt_key in ("mcpServers", "servers", "mcp", "mcp_servers", "context_servers"):
             if alt_key != expected_key and isinstance(data.get(alt_key), dict):
                 findings.append(
                     Finding(
@@ -291,7 +293,7 @@ def load_config_file(
                 break
 
     if servers_obj is None:
-        if client == "opencode":
+        if client in ("opencode", "zed"):
             return [], findings
         findings.append(
             Finding(

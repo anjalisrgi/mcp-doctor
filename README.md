@@ -16,7 +16,7 @@ Teams commit `.mcp.json`, `.cursor/mcp.json`, `.vscode/mcp.json`, `.roo/mcp.json
 
 ## Why `mcp-doctor` vs Existing Tools?
 
-- **Why not `MCP Inspector` alone?** `MCP Inspector` is designed for interactive and automated MCP server debugging. `mcp-doctor` is a pre-flight **configuration quality gate** that audits configs across **8 AI client formats** before starting servers — catching hardcoded secrets, unpinned packages, portability bugs, and schema mismatches in pull requests, with optional staged stdio probes for stdout framing, `tools/list` validation, handshake latency (`latency_ms`), and token-budget guardrails.
+- **Why not `MCP Inspector` alone?** `MCP Inspector` is designed for interactive and automated MCP server debugging. `mcp-doctor` is a pre-flight **configuration quality gate** that audits configs across **10 AI client formats** before starting servers — catching hardcoded secrets, unpinned packages, portability bugs, and schema mismatches in pull requests, with optional staged stdio probes for stdout framing, `tools/list` validation, handshake latency (`latency_ms`), and token-budget guardrails.
 - **Why not generic JSON/secret scanners?** Standard JSON linters don't validate client-specific top-level keys (`.vscode/mcp.json` expects `servers`, `opencode.json` expects `mcp`, `.mcp.json` expects `mcpServers`, Codex expects TOML `[mcp_servers.*]`).
 - **Who should use it:** Platform engineering, DevSecOps, and QA teams managing shared MCP configs across developer IDEs and CI.
 
@@ -31,6 +31,8 @@ Teams commit `.mcp.json`, `.cursor/mcp.json`, `.vscode/mcp.json`, `.roo/mcp.json
 - **Antigravity** (`.agents/mcp_config.json`)
 - **Opencode** (`opencode.json`)
 - **OpenAI Codex CLI** (`.codex/config.toml`)
+- **Windsurf** (`.codeium/windsurf/mcp_config.json`)
+- **Zed** (`.zed/settings.json`)
 
 ## Diagnostic Rules
 
@@ -146,6 +148,8 @@ mcp-doctor check . --probe --token-budget 4000
 | Antigravity | `.agents/mcp_config.json` | `mcpServers` | JSON |
 | Opencode | `opencode.json` | `mcp` | JSON |
 | OpenAI Codex CLI | `.codex/config.toml` | `[mcp_servers.*]` | TOML |
+| Windsurf | `.codeium/windsurf/mcp_config.json` | `mcpServers` | JSON |
+| Zed | `.zed/settings.json` | `context_servers` | JSON |
 
 ## Safe Execution Guidance for Untrusted Configs
 
